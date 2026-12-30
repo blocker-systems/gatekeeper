@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <!-- Ship IntelliSense docs without requiring every existing public member to be documented yet. -->
+        <NoWarn>$(NoWarn);1591</NoWarn>
+        <PackageId>BlockerSystems.Gatekeeper</PackageId>
+        <Title>BlockerSystems.Gatekeeper</Title>
+        <Description>Select which ASP.NET Core requests run through a middleware branch using route rules or endpoint attributes.</Description>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageProjectUrl>https://github.com/blocker-systems/gatekeeper</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/blocker-systems/gatekeeper</RepositoryUrl>
+        <Copyright>Copyright (c) 2026 Londre Blocker</Copyright>
+        <PackageIcon>gatekeeper.png</PackageIcon>
+        <Authors>Londre Blocker</Authors>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Newtonsoft.Json" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Include="../../README.md" Pack="true" PackagePath="/" />
+      <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+      <None Update="gatekeeper.png">
+        <Pack>True</Pack>
+        <PackagePath></PackagePath>
+      </None>
+    </ItemGroup>
+
+</Project>

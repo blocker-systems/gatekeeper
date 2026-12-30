@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BlockerSystems.Gatekeeper/BlockerSystems.Gatekeeper.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BlockerSystems.Gatekeeper.Tests.Integration/BlockerSystems.Gatekeeper.Tests.Integration.csproj" />
+    <Project Path="tests/BlockerSystems.Gatekeeper.Tests.Unit/BlockerSystems.Gatekeeper.Tests.Unit.csproj" />
+  </Folder>
+</Solution>
