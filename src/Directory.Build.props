@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <UserSecretsId>3eb76ac9-5b3e-4cb3-b6f9-e65655efd533</UserSecretsId>
+    <Authors>Londre Blocker</Authors>
+    <Company>Londre Blocker</Company>
+    <Copyright>Londre Blocker</Copyright>
+    <Product>BlockerSystems.Gatekeeper</Product>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,46 @@
+trigger:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  buildConfiguration: Release
+
+stages:
+  - stage: ci
+    displayName: Continuous Integration
+    jobs:
+      - job: package_gatekeeper
+        displayName: Test and package BlockerSystems.Gatekeeper
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK from global.json
+            inputs:
+              packageType: sdk
+              useGlobalJson: true
+
+          - script: dotnet test --solution BlockerSystems.Gatekeeper.slnx --configuration $(buildConfiguration)
+            displayName: Run unit tests
+
+          - script: >-
+              dotnet pack src/BlockerSystems.Gatekeeper/BlockerSystems.Gatekeeper.csproj
+              --configuration $(buildConfiguration) --no-build
+              --output "$(Build.ArtifactStagingDirectory)"
+            displayName: Pack
+
+          - task: DotNetCoreCLI@2
+            displayName: Push to Jetpack feed
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+            inputs:
+              command: push
+              packagesToPush: '$(Build.ArtifactStagingDirectory)/*.nupkg'
+              nuGetFeedType: internal
+              publishVstsFeed: '07408426-7ee3-4dab-833f-19fd1f95deb6/fe096e4b-d8cb-45c8-a239-3679ce36eb9e'
+
+          - task: PublishBuildArtifacts@1
+            displayName: Publish package artifact
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+              ArtifactName: drop
+              publishLocation: Container
