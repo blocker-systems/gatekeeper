@@ -52,7 +52,7 @@ public class Bouncer
                 continue;
             }
 
-            if (route.Versions is { Length: > 0 } versions && (version is null || !versions.Contains(version)))
+            if (!route.MatchesVersion(version))
                 continue;
 
             if (IsMatch(route, requestSegments))
@@ -63,8 +63,7 @@ public class Bouncer
     }
 
     /// <summary>
-    /// Matches endpoint that contain the custom attribute of RouteMatchAttribute
-    /// with the middleware class type in the generic type.
+    /// Evaluates the endpoint's <see cref="BouncerAttribute{TMiddleware}"/> for the request method.
     /// </summary>
     /// <param name="context"></param>
     /// <typeparam name="TMiddleware"></typeparam>
@@ -74,7 +73,8 @@ public class Bouncer
         var attribute = context.GetEndpoint()?.Metadata
             .GetMetadata<BouncerAttribute<TMiddleware>>();
 
-        if (attribute is null || httpMethod == Method.None)
+        if (attribute is null || httpMethod == Method.None || !Enum.IsDefined(attribute.Permission)
+            || (attribute.Method & ~Method.All) != 0)
             return false;
 
         return attribute.Permission == Permission.Deny

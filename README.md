@@ -8,11 +8,13 @@ Created by Londre Blocker and released under the [MIT License](https://github.co
 
 ## Installation
 
-Once version `0.1.0-alpha.1` is published to NuGet.org, run this from your project directory:
+Gatekeeper targets .NET 11 and uses the ASP.NET Core shared framework. From your ASP.NET Core project's directory, run:
 
 ```sh
-dotnet package add BlockerSystems.Gatekeeper --version 0.1.0-alpha.1
+dotnet package add BlockerSystems.Gatekeeper
 ```
+
+To install a prerelease, add `--prerelease` or pass its exact version with `--version`.
 
 ## Quick start
 
@@ -55,10 +57,10 @@ dotnet pack src/BlockerSystems.Gatekeeper/BlockerSystems.Gatekeeper.csproj --con
 
 ## Publish to NuGet.org
 
-The [GitHub Actions workflow](https://github.com/blocker-systems/gatekeeper/blob/master/.github/workflows/publish-nuget.yml) runs the tests, packs the library, and publishes using [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing). It runs when a `v`-prefixed version tag is pushed. The tag must point to a commit on the repository's default branch. No long-lived NuGet API key is needed.
+GitHub CI runs the tests and checks that a sample ASP.NET Core app builds against the packed library. The separate [publish workflow](https://github.com/blocker-systems/gatekeeper/blob/master/.github/workflows/publish-nuget.yml) repeats those checks on the release package before publishing it with [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing). Publishing runs when a `v`-prefixed version tag is pushed. The tag must point to a commit on the repository's default branch. The build job uploads the tested `.nupkg` as a GitHub Actions artifact; a separate job downloads and pushes it without rebuilding. Only the publish job has permission to request a publishing identity. No long-lived NuGet API key is needed.
 
 1. In the GitHub repository's settings, create an environment named `nuget`. Add an Actions variable named `NUGET_USER` to that environment and set it to your NuGet.org profile username, not your email address.
 2. On NuGet.org, open **Trusted Publishing** and create a policy owned by the account or organization that will own `BlockerSystems.Gatekeeper`. Enter the GitHub repository owner and name, `publish-nuget.yml` as the workflow filename, and `nuget` as the environment. If prompted for scopes, limit them to `BlockerSystems.Gatekeeper` and allow publishing new packages for the first release and new versions for subsequent releases.
 3. Restrict creation and changes to `v*` tags to release maintainers using a GitHub repository ruleset.
 
-To release, create and push a tag such as `v0.1.0-alpha.1` on a commit from the default branch. GitHub uses `0.1.0-alpha.1` for both the release build and the NuGet package. Stable tags such as `v1.2.3` work the same way. Choose a new tag for each release: NuGet.org does not overwrite existing versions. The `<Version>` in the library project remains the default for local builds; you don't need to change it for each tagged release.
+To release, create and push a tag such as `v0.1.0-alpha.1` on a commit from the default branch. GitHub uses `0.1.0-alpha.1` for both the release build and the NuGet package. Stable tags such as `v1.2.3` work the same way. Choose a new tag for each release: NuGet.org does not overwrite existing versions. The tag is the source of truth for the published version. A local `dotnet pack` uses the SDK's default version unless you pass `-p:Version=...`.

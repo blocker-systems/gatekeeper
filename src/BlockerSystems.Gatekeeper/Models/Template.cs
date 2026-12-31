@@ -1,9 +1,10 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using BlockerSystems.Gatekeeper.Enums;
 using BlockerSystems.Gatekeeper.Helpers;
 using Microsoft.AspNetCore.Http;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
 using Ex = System.Text.RegularExpressions.Regex;
 
 namespace BlockerSystems.Gatekeeper.Models;
@@ -14,6 +15,14 @@ public record Template
     private static readonly Regex VersionPrefix = new($@"\A/api/v({VersionNumber})(?=/|\z)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex RuleVersion = new($@"\A[vV]?({VersionNumber})\z");
+    private static readonly JsonSerializerOptions DisplayJsonOptions = new()
+    {
+        WriteIndented = true,
+        NewLine = Environment.NewLine,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        Converters = { new JsonStringEnumConverter() }
+    };
+    private readonly string[]? _versions;
 
     internal readonly record struct RouteSegment(string Value, string? Constraint = null, bool Optional = false);
     internal RouteSegment[] Segments { get; private init; } = [];
@@ -21,7 +30,7 @@ public record Template
     /// <summary>
     /// Url that will be matched against.
     /// </summary>
-    public string Path { get; private init; }
+    public string Path { get; private init; } = string.Empty;
 
     /// <summary>
     /// Match either the start of a route or the exact string.
@@ -39,122 +48,17 @@ public record Template
     public Method Method { get; private init; }
 
     /// <summary>
-    /// Route versions to be matched. If versions is null or empty,
+    /// A copy of the route versions to be matched. If versions is null or empty,
     /// the rule can match both versioned and unversioned requests.
     /// </summary>
-    public string[]? Versions { get; private init; }
-
-    /// <summary>
-    /// Adds a route that matches the GET method type.
-    /// </summary>
-    /// <param name="path">The route path to match.</param>
-    /// <param name="permission"></param>
-    /// <param name="algorithm"></param>
-    /// <param name="versions">The versions the path should match against.</param>
-    /// <returns></returns>
-    internal static Template Get(string path
-        , Permission permission = Permission.Grant
-        , Algorithm algorithm = Algorithm.StartsWith
-        , string[]? versions = null)
+    public string[]? Versions
     {
-        return Add(path, permission, versions, Method.Get, algorithm);
+        get => _versions?.ToArray();
+        private init => _versions = value;
     }
 
-    /// <summary>
-    /// Adds a route that matches the POST method type.
-    /// </summary>
-    /// <param name="path"></param>
-    /// <param name="permission"></param>
-    /// <param name="algorithm"></param>
-    /// <param name="versions"></param>
-    /// <returns></returns>
-    internal static Template Post(string path
-        , Permission permission = Permission.Grant
-        , Algorithm algorithm = Algorithm.StartsWith
-        , string[]? versions = null)
-    {
-        return Add(path, permission, versions, Method.Post, algorithm);
-    }
-
-    /// <summary>
-    /// Adds a route that matches the PUT method type.
-    /// </summary>
-    /// <param name="path"></param>
-    /// <param name="permission"></param>
-    /// <param name="algorithm"></param>
-    /// <param name="versions"></param>
-    /// <returns></returns>
-    internal static Template Put(string path
-        , Permission permission = Permission.Grant
-        , Algorithm algorithm = Algorithm.StartsWith
-        , string[]? versions = null)
-    {
-        return Add(path, permission, versions, Method.Put, algorithm);
-    }
-
-    /// <summary>
-    /// Adds a route that matches the DELETE method type.
-    /// </summary>
-    /// <param name="path"></param>
-    /// <param name="permission"></param>
-    /// <param name="algorithm"></param>
-    /// <param name="versions"></param>
-    /// <returns></returns>
-    internal static Template Delete(string path
-        , Permission permission = Permission.Grant
-        , Algorithm algorithm = Algorithm.StartsWith
-        , string[]? versions = null)
-    {
-        return Add(path, permission, versions, Method.Delete, algorithm);
-    }
-
-    /// <summary>
-    /// Adds a route that matches the PATCH method type.
-    /// </summary>
-    /// <param name="path"></param>
-    /// <param name="permission"></param>
-    /// <param name="algorithm"></param>
-    /// <param name="versions"></param>
-    /// <returns></returns>
-    internal static Template Patch(string path
-        , Permission permission = Permission.Grant
-        , Algorithm algorithm = Algorithm.StartsWith
-        , string[]? versions = null)
-    {
-        return Add(path, permission, versions, Method.Patch, algorithm);
-    }
-
-    /// <summary>
-    /// Adds a route that matches all supported method types.
-    /// </summary>
-    /// <param name="path"></param>
-    /// <param name="method"></param>
-    /// <param name="algorithm"></param>
-    /// <param name="versions"></param>
-    /// <returns></returns>
-    internal static Template Grant(string path
-        , Method method = Method.All
-        , Algorithm algorithm = Algorithm.StartsWith
-        , string[]? versions = null)
-    {
-        return Add(path, Permission.Grant, versions, method, algorithm);
-    }
-
-    /// <summary>
-    /// Adds a excluded route.
-    /// </summary>
-    /// <param name="path"></param>
-    /// <param name="method"></param>
-    /// <param name="algorithm"></param>
-    /// <param name="versions"></param>
-    /// <returns></returns>
-    internal static Template Deny(string path
-        , Method method = Method.All
-        , Algorithm algorithm = Algorithm.StartsWith
-        , string[]? versions = null)
-    {
-        return Add(path, Permission.Deny, versions, method, algorithm);
-    }
+    internal bool MatchesVersion(string? version) =>
+        _versions is not { Length: > 0 } || (version is not null && Array.IndexOf(_versions, version) >= 0);
 
     /// <summary>
     /// Match any path. Use this when using a bunch of exclude match times.
@@ -192,9 +96,14 @@ public record Template
         if ((method & ~Method.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(method));
 
+        if (path.Contains("//", StringComparison.Ordinal))
+            throw new ArgumentException("Route paths cannot contain empty segments.", nameof(path));
+
         var normalizedPath = path.StartsWith('/') ? path : $"/{path}";
-        var (_, prefixLength) = ParseVersionPrefix(normalizedPath);
-        var segments = normalizedPath[prefixLength..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (ParseVersionPrefix(normalizedPath).PrefixLength != 0)
+            throw new ArgumentException("Omit the /api/v{version} prefix from rule paths. Use the versions argument to filter by version.", nameof(path));
+
+        var segments = normalizedPath.Split('/', StringSplitOptions.RemoveEmptyEntries);
 
         return new Template
         {
@@ -287,10 +196,5 @@ public record Template
     /// Display object as string.
     /// </summary>
     /// <returns></returns>
-    public override string ToString()
-    {
-        return JsonConvert.SerializeObject(this
-            , Formatting.Indented
-            , new StringEnumConverter());
-    }
+    public override string ToString() => JsonSerializer.Serialize(this, GetType(), DisplayJsonOptions);
 }

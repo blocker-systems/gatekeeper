@@ -34,6 +34,7 @@ public sealed class ApiFixture : IAsyncLifetime
             .Get("rules/orders/{int}", algorithm: Algorithm.Exact)
             .Build();
 
+        app.UsePathBase("/mounted");
         app.UseRouting();
         app.UseWhen(Bouncer.IsAllowed<MarkerMiddleware>,
             branch => branch.UseMiddleware<MarkerMiddleware>(AttributeHeader));
@@ -45,6 +46,11 @@ public sealed class ApiFixture : IAsyncLifetime
         app.MapGet("/minimal/unmarked", () => Results.Ok());
 
         string[] methods = [HttpMethods.Get, HttpMethods.Post];
+        app.MapMethods("/minimal/ordered-metadata", methods, () => Results.Ok())
+            .WithMetadata(
+                new BouncerAttribute<MarkerMiddleware> { Method = Method.Get },
+                new BouncerAttribute<MarkerMiddleware> { Method = Method.Post });
+
         app.MapMethods("/rules/orders/{id:int}", methods, () => Results.Ok());
         app.MapMethods("/api/v1/rules/orders/{id:int}", methods, () => Results.Ok());
         app.MapControllers();

@@ -21,8 +21,17 @@ public sealed class MiddlewareSelectionTests(ApiFixture fixture)
     }
 
     [Theory]
+    [InlineData("GET", false)]
+    [InlineData("POST", true)]
+    public Task SelectsMiddlewareUsingOnlyTheMostSignificantEndpointMetadata(string method, bool middlewareRan)
+    {
+        return AssertResponse(method, "/minimal/ordered-metadata", attributeBranchRan: middlewareRan, routeBranchRan: false);
+    }
+
+    [Theory]
     [InlineData("GET", "/rules/orders/42", true)]
     [InlineData("GET", "/api/v1/rules/orders/42", true)]
+    [InlineData("GET", "/mounted/api/v1/rules/orders/42", true)]
     [InlineData("GET", "/rules/orders/13", false)]
     [InlineData("GET", "/api/v1/rules/orders/13", false)]
     [InlineData("POST", "/rules/orders/42", false)]

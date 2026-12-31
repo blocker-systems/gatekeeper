@@ -1,4 +1,6 @@
+using System.Globalization;
 using BlockerSystems.Gatekeeper.Enums;
+using BlockerSystems.Gatekeeper.Extensions;
 using BlockerSystems.Gatekeeper.Models;
 using BlockerSystems.Gatekeeper.Perimeter;
 using FluentAssertions;
@@ -66,7 +68,6 @@ public class BouncerTests
     [InlineData("catalog/v2/items/{int}", "/catalog/v2/items/42")]
     [InlineData("catalog/v2/items/{int}", "/api/v1/catalog/v2/items/42")]
     [InlineData("api/v1beta/orders/{int}", "/api/v1beta/orders/42")]
-    [InlineData("/api/v1/orders/{int}", "/api/v1/orders/42")]
     public void OnlyLeadingCompleteApiVersionSegmentsAreStripped(string template, string path)
     {
         var rules = GateBuilder.CreateDefaultBuilder()
@@ -127,6 +128,25 @@ public class BouncerTests
         AssertMatch(allMethods, "/orders", method, expected);
         AssertMatch(fallback, "/orders", method, expected);
         Bouncer.IsAllowed<object>(context).Should().Be(expected, "the endpoint metadata applies only to supported methods");
+    }
+
+    [Theory]
+    [InlineData("GET", (Permission)42, Method.Get, false)]
+    [InlineData("GET", Permission.Grant, Method.Get | (Method)64, false)]
+    [InlineData("GET", Permission.Deny, (Method)64, false)]
+    [InlineData("GET", Permission.Deny, Method.Get, false)]
+    [InlineData("POST", Permission.Deny, Method.Get, true)]
+    public void SelectsBranchesOnlyForValidEndpointMetadata(string verb, Permission permission, Method methods, bool expected)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = verb;
+        var endpoint = new Endpoint(_ => Task.CompletedTask,
+            new EndpointMetadataCollection(new BouncerAttribute<object> { Permission = permission, Method = methods }), "test");
+
+        HttpContextExtensions.SetEndpoint(context, endpoint);
+        context.GetEndpoint().Should().BeSameAs(endpoint);
+        HttpContextExtensions.GetEndpoint(context).Should().BeSameAs(endpoint);
+        Bouncer.IsAllowed<object>(context).Should().Be(expected);
     }
 
     [Fact]
@@ -223,6 +243,29 @@ public class BouncerTests
         var rules = GateBuilder.CreateDefaultBuilder().Get(template, algorithm: Algorithm.Exact).Build();
 
         AssertMatch(rules, $"/items/{value}", "GET", expected);
+    }
+
+    [Theory]
+    [InlineData("decimal", false)]
+    [InlineData("double", true)]
+    [InlineData("float", true)]
+    public void FractionalConstraintsUseInvariantCultureAndPreserveNumberStyles(string constraint, bool supportsExponent)
+    {
+        var rules = GateBuilder.CreateDefaultBuilder().Get("items/{" + constraint + "}", algorithm: Algorithm.Exact).Build();
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+
+            AssertMatch(rules, "/items/12.5", "GET", true);
+            AssertMatch(rules, "/items/1,234.5", "GET", true);
+            AssertMatch(rules, "/items/1.25e2", "GET", supportsExponent);
+            AssertMatch(rules, "/items/1\u202F234,5", "GET", false);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
     }
 
     private static void AssertMatch(IEnumerable<Template> rules, string path, string method, bool expected)

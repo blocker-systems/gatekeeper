@@ -12,6 +12,12 @@ public class GateBuilderTests
     [InlineData("orders/{int")]
     [InlineData("orders/{int?}/items")]
     [InlineData("orders/{int?}/{guid}")]
+    [InlineData("orders//items")]
+    [InlineData("//orders")]
+    [InlineData("orders//")]
+    [InlineData("//")]
+    [InlineData("/api/v1//orders")]
+    [InlineData("/api/v1//")]
     [InlineData(" ")]
     public void RejectsInvalidTemplatesWhenTheyAreAdded(string path)
     {
@@ -20,6 +26,32 @@ public class GateBuilderTests
         Action addRule = () => builder.Get(path);
 
         addRule.Should().ThrowExactly<ArgumentException>().WithParameterName("path");
+    }
+
+    [Theory]
+    [InlineData("/api/v1")]
+    [InlineData("API/v1.2/")]
+    [InlineData("/Api/V1.2/orders/")]
+    public void RejectsVersionPrefixInRulePaths(string path)
+    {
+        var builder = GateBuilder.CreateDefaultBuilder();
+
+        Action addRule = () => builder.Get(path);
+
+        addRule.Should().ThrowExactly<ArgumentException>().WithParameterName("path")
+            .WithMessage("*Use the versions argument*");
+    }
+
+    [Theory]
+    [InlineData("/", "/")]
+    [InlineData("orders/", "/orders")]
+    [InlineData("api/v1beta/orders/", "/api/v1beta/orders")]
+    public void NormalizesRootAndTrailingSlash(string path, string expectedPath)
+    {
+        var rules = GateBuilder.CreateDefaultBuilder().Get(path, algorithm: Algorithm.Exact).Build();
+
+        rules.Should().ContainSingle().Which.Path.Should().Be(expectedPath);
+        Bouncer.IsAllowed(expectedPath, "GET", rules).Should().BeTrue();
     }
 
     [Theory]

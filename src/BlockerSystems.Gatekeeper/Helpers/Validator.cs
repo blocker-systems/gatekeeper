@@ -115,7 +115,7 @@ public class Validator
     /// <returns></returns>
     private static bool IsDecimal(string value)
     {
-        return decimal.TryParse(value, out _);
+        return decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out _);
     }
 
     /// <summary>
@@ -125,7 +125,7 @@ public class Validator
     /// <returns></returns>
     private static bool IsDouble(string value)
     {
-        return double.TryParse(value, out _);
+        return double.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out _);
     }
 
     /// <summary>
@@ -135,7 +135,7 @@ public class Validator
     /// <returns></returns>
     private static bool IsFloat(string value)
     {
-        return float.TryParse(value, out _);
+        return float.TryParse(value, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out _);
     }
 
     /// <summary>

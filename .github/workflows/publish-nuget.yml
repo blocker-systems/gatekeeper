@@ -5,21 +5,18 @@ on:
     tags:
       - 'v*'
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: publish-nuget
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     if: github.event.deleted == false
     runs-on: ubuntu-latest
-    environment: nuget
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - name: Check out repository
@@ -57,7 +54,7 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Run unit tests
+      - name: Run unit and integration tests
         run: >-
           dotnet test --solution BlockerSystems.Gatekeeper.slnx
           --configuration Release --artifacts-path "$RUNNER_TEMP/gatekeeper-build"
@@ -69,6 +66,30 @@ jobs:
           --configuration Release --no-build --artifacts-path "$RUNNER_TEMP/gatekeeper-build"
           --output artifacts -p:Version="$RELEASE_VERSION"
 
+      - name: Compile README quick start against the package
+        run: bash .github/smoke-package.sh "artifacts/BlockerSystems.Gatekeeper.${RELEASE_VERSION}.nupkg"
+
+      - name: Upload tested NuGet package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-package
+          path: artifacts/BlockerSystems.Gatekeeper.${{ env.RELEASE_VERSION }}.nupkg
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download tested NuGet package
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-package
+          path: artifacts
+
       - name: Sign in to NuGet.org
         id: nuget-login
         uses: NuGet/login@v1
@@ -79,5 +100,5 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: >-
-          dotnet nuget push "artifacts/BlockerSystems.Gatekeeper.${RELEASE_VERSION}.nupkg"
+          dotnet nuget push "artifacts/BlockerSystems.Gatekeeper.${GITHUB_REF_NAME#v}.nupkg"
           --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
